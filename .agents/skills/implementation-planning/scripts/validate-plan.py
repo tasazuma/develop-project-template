@@ -51,6 +51,20 @@ def validate(plan, schema):
             errors.append(f"acceptance {key}: missing linked task and verification")
     # Start dependencies also constrain integration order.
     graph = {k: set(t["startAfter"] + t["mergeAfter"]) for k, t in tasks.items()}
+    for key, task in tasks.items():
+        for failure in task['temporaryFailures']:
+            recovery = failure['recoveryTaskId']
+            if recovery not in graph or recovery == key:
+                continue
+            pending = list(graph[recovery])
+            visited = set()
+            while pending:
+                node = pending.pop()
+                if node not in visited:
+                    visited.add(node)
+                    pending.extend(graph.get(node, ()))
+            if key not in visited:
+                errors.append(f'{key}: recovery task {recovery} is not ordered after the failing task')
     remaining = set(graph)
     while remaining:
         ready = {k for k in remaining if not (graph[k] & remaining)}
